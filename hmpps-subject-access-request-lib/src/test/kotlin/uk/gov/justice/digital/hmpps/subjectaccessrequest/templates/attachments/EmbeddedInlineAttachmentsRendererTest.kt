@@ -43,7 +43,6 @@ class EmbeddedInlineAttachmentsRendererTest {
   private val options: Options = stubOptions(context)
   private val templateDataFetcherFacade: TemplateDataFetcherFacade = mock()
 
-
   private val embeddedInlineAttachmentRenderer = EmbeddedInlineAttachmentRenderer(
     templateDataFetcherFacade = templateDataFetcherFacade,
     objectMapper = jacksonObjectMapper(),
@@ -238,6 +237,5 @@ class EmbeddedInlineAttachmentsRendererTest {
     )
 
     private fun ByteArray.toBase64Str(): String = Base64.getEncoder().encodeToString(this)
-
   }
 }
