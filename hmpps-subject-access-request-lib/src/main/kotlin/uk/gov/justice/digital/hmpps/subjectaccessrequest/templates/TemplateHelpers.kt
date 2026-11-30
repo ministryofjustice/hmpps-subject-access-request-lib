@@ -16,11 +16,21 @@ import java.time.temporal.Temporal
 open class TemplateHelpers(
   private val templateDataFetcherFacade: TemplateDataFetcherFacade,
   private val objectMapper: ObjectMapper,
-  private val inlineAttachmentRenderer: InlineAttachmentRenderer = EmbeddedInlineAttachmentRenderer(
-    templateDataFetcherFacade,
-    objectMapper,
-  ),
+  private val inlineAttachmentRenderer: InlineAttachmentRenderer,
 ) {
+
+  constructor(
+    templateDataFetcherFacade: TemplateDataFetcherFacade,
+    objectMapper: ObjectMapper,
+  ) : this(
+    templateDataFetcherFacade = templateDataFetcherFacade,
+    objectMapper = objectMapper,
+    inlineAttachmentRenderer = EmbeddedInlineAttachmentRenderer(
+      templateDataFetcherFacade,
+      objectMapper,
+    ),
+  )
+
   companion object {
     const val NO_DATA_HELD = "No Data Held"
     val dateConversionHelper = DateConversionHelper()
