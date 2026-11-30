@@ -10,6 +10,9 @@ import uk.gov.justice.digital.hmpps.subjectaccessrequest.templates.TemplateDataF
 import uk.gov.justice.digital.hmpps.subjectaccessrequest.templates.TemplateHelpers.Companion.NO_DATA_HELD
 import java.util.Base64
 
+/**
+ * Default inline attachment renderer. Inline attachments src data will is embedded in HTML as Base64 encoded string.
+ */
 class EmbeddedInlineAttachmentRenderer(
   private val templateDataFetcherFacade: TemplateDataFetcherFacade,
   private val objectMapper: ObjectMapper,
