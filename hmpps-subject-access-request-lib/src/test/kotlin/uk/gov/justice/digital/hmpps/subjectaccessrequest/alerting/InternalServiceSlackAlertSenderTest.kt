@@ -51,7 +51,7 @@ class InternalServiceSlackAlertSenderTest {
   )
 
   @Test
-  fun `should send plain text alert only to configured HAAR channels without duplicates`(output: CapturedOutput) {
+  fun `should send block alert with plain text fallback only to configured HAAR channels without duplicates`(output: CapturedOutput) {
     slack.stubFor(post(urlEqualTo("/chat.postMessage")).willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""{"ok":true}""")))
 
     sender().sendServiceCallFailedAlert("SAR HTML renderer", "render", requestId, "test-service")
@@ -71,9 +71,44 @@ class InternalServiceSlackAlertSenderTest {
                 "Please investigate the service logs.",
             ),
           ),
-        ),
+        )
+        .withRequestBody(matchingJsonPath("$.blocks[0].type", equalTo("header")))
+        .withRequestBody(matchingJsonPath("$.blocks[0].text.text", equalTo("Subject Access Request: Internal Service Call Failed :warning:")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].type", equalTo("section")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].fields.length()", equalTo("4")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].fields[0].text", equalTo("*Destination*\nSAR HTML renderer")))
+        .withRequestBody(matchingJsonPath("$.blocks[3].type", equalTo("context")))
+        .withRequestBody(matchingJsonPath("$.blocks[3].elements[0].text", equalTo("Please investigate the service logs."))),
     )
     assertThat(output.all).doesNotContain("Failed to send internal service call Slack alert")
+  }
+
+  @Test
+  fun `should send generic alert with title description fields and footer`() {
+    slack.stubFor(post(urlEqualTo("/chat.postMessage")).willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""{"ok":true}""")))
+
+    sender(listOf("HAAR_CHANNEL")).sendAlert(
+      title = "Subject Access Request: PDF Too Large",
+      description = "The generated report exceeded the size threshold.",
+      fields = mapOf("SAR ID" to requestId.toString(), "Size" to "60MB <limit 50MB>"),
+      footer = "Please investigate.",
+    )
+
+    slack.verify(
+      1,
+      postRequestedFor(urlEqualTo("/chat.postMessage"))
+        .withRequestBody(matchingJsonPath("$.channel", equalTo("HAAR_CHANNEL")))
+        .withRequestBody(
+          matchingJsonPath(
+            "$.text",
+            equalTo("Subject Access Request: PDF Too Large\nEnvironment: test\nSource: sar-worker\nSAR ID: $requestId\nSize: 60MB <limit 50MB>\nPlease investigate."),
+          ),
+        )
+        .withRequestBody(matchingJsonPath("$.blocks[0].text.text", equalTo("Subject Access Request: PDF Too Large")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].text.text", equalTo("The generated report exceeded the size threshold.")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].fields[1].text", equalTo("*Size*\n60MB &lt;limit 50MB&gt;")))
+        .withRequestBody(matchingJsonPath("$.blocks[3].elements[1].text", equalTo("Environment: *test* | Source: sar-worker"))),
+    )
   }
 
   @Test
