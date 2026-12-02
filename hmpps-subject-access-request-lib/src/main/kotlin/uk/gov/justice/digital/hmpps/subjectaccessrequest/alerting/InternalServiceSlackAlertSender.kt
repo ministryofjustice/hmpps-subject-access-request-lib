@@ -2,8 +2,9 @@ package uk.gov.justice.digital.hmpps.subjectaccessrequest.alerting
 
 import org.slf4j.LoggerFactory
 import org.springframework.web.reactive.function.client.WebClient
+import org.springframework.web.reactive.function.client.bodyToMono
 import java.time.Duration
-import java.util.UUID
+import java.util.*
 
 class InternalServiceSlackAlertSender(
   apiUrl: String,
@@ -20,10 +21,10 @@ class InternalServiceSlackAlertSender(
     require(recipients.isNotEmpty()) { "At least one HAAR Slack channel ID must be configured" }
   }
 
-  fun sendServiceCallFailedAlert(destination: String, operation: String, requestId: UUID?, serviceName: String?) = sendAlert(
+  fun sendInternalServiceCallFailedAlert(destination: String, operation: String, requestId: UUID?, serviceName: String?) = sendAlert(
     title = "Subject Access Request: Internal Service Call Failed",
     icon = ":warning:",
-    description = "A call between Subject Access Request services failed.",
+    description = "*Call to ${escape(destination)} failed:* ${escape(operation)}",
     fields = listOfNotNull(
       "Destination" to destination,
       "Operation" to operation,
@@ -33,10 +34,6 @@ class InternalServiceSlackAlertSender(
     footer = "Please investigate the service logs.",
   )
 
-  /**
-   * Posts a Block Kit alert (header, description, fields grid and context footer) to every configured HAAR channel. The
-   * plain text version is sent as the notification fallback. Delivery failures are logged and never thrown.
-   */
   fun sendAlert(
     title: String,
     description: String,
@@ -57,7 +54,7 @@ class InternalServiceSlackAlertSender(
         val response = client.post().uri("/chat.postMessage")
           .bodyValue(payloadBase + ("channel" to channel))
           .retrieve()
-          .bodyToMono(SlackResponse::class.java)
+          .bodyToMono<SlackResponse>()
           .block(Duration.ofSeconds(5))
         if (response?.ok != true) {
           log.error("Failed to send internal service call Slack alert to {}: {}", channel, response?.error ?: "empty response")
@@ -69,11 +66,17 @@ class InternalServiceSlackAlertSender(
     }
   }
 
-  private fun fallbackText(title: String, fields: Map<String, String>, footer: String?) = (
-    listOf(title, "Environment: $environment", "Source: $applicationName") +
-      fields.map { (name, value) -> "$name: $value" } +
-      listOfNotNull(footer)
-    ).joinToString("\n")
+  private fun fallbackText(title: String, fields: Map<String, String>, footer: String?) = buildList {
+    addAll(
+      listOf(
+        title,
+        "Environment: ${this@InternalServiceSlackAlertSender.environment}",
+        "Source: ${this@InternalServiceSlackAlertSender.applicationName}",
+      ),
+    )
+    fields.mapTo(this) { (name, value) -> "$name: $value" }
+    addAll(listOfNotNull(footer))
+  }.joinToString("\n")
 
   private fun blocks(
     title: String,
@@ -82,28 +85,26 @@ class InternalServiceSlackAlertSender(
     fields: Map<String, String>,
     footer: String?,
   ): List<Map<String, Any>> {
-    val section = mutableMapOf<String, Any>(
+    val section = mapOf(
       "type" to "section",
       "text" to mrkdwn(description),
+      "fields" to (listOf("Environment" to environment, "Source" to applicationName) + fields.toList())
+        .take(MAX_SECTION_FIELDS)
+        .map { (name, value) -> mrkdwn("*${escape(name)}*\n${escape(value)}") },
     )
-    if (fields.isNotEmpty()) {
-      section["fields"] = fields.entries.take(MAX_SECTION_FIELDS).map { (name, value) -> mrkdwn("*${escape(name)}*\n${escape(value)}") }
-    }
 
-    return listOf(
+    return listOfNotNull(
       mapOf(
         "type" to "header",
-        "text" to mapOf("type" to "plain_text", "text" to listOfNotNull(title, icon).joinToString(" ").take(MAX_HEADER_LENGTH), "emoji" to true),
-      ),
-      section,
-      mapOf("type" to "divider"),
-      mapOf(
-        "type" to "context",
-        "elements" to listOfNotNull(
-          footer?.let { mrkdwn(escape(it)) },
-          mrkdwn("Environment: *${escape(environment)}* | Source: ${escape(applicationName)}"),
+        "text" to mapOf(
+          "type" to "plain_text",
+          "text" to listOfNotNull(title, icon).joinToString(" ").take(MAX_HEADER_LENGTH),
+          "emoji" to true,
         ),
       ),
+      section,
+      footer?.let { mapOf("type" to "divider") },
+      footer?.let { mapOf("type" to "context", "elements" to listOf(mrkdwn(escape(it)))) },
     )
   }
 
