@@ -21,7 +21,7 @@ class InternalServiceSlackAlertSender(
     require(recipients.isNotEmpty()) { "At least one HAAR Slack channel ID must be configured" }
   }
 
-  fun sendInternalServiceCallFailedAlert(destination: String, operation: String, requestId: UUID?, serviceName: String?) = sendAlert(
+  fun sendServiceCallFailedAlert(destination: String, operation: String, requestId: UUID?, serviceName: String?) = sendAlert(
     title = "Subject Access Request: Internal Service Call Failed",
     icon = ":warning:",
     description = "*Call to ${escape(destination)} failed:* ${escape(operation)}",
@@ -42,7 +42,7 @@ class InternalServiceSlackAlertSender(
     icon: String? = null,
   ) {
     val payloadBase = mapOf(
-      "text" to fallbackText(title, fields, footer),
+      "text" to fallbackText(title, description, fields, footer),
       "blocks" to blocks(title, icon, description, fields, footer),
       "mrkdwn" to false,
       "unfurl_links" to false,
@@ -66,10 +66,11 @@ class InternalServiceSlackAlertSender(
     }
   }
 
-  private fun fallbackText(title: String, fields: Map<String, String>, footer: String?) = buildList {
+  private fun fallbackText(title: String, description: String, fields: Map<String, String>, footer: String?) = buildList {
     addAll(
       listOf(
         title,
+        plainText(description),
         "Environment: ${this@InternalServiceSlackAlertSender.environment}",
         "Source: ${this@InternalServiceSlackAlertSender.applicationName}",
       ),
@@ -109,6 +110,8 @@ class InternalServiceSlackAlertSender(
   }
 
   private fun mrkdwn(text: String) = mapOf("type" to "mrkdwn", "text" to text.take(MAX_TEXT_LENGTH))
+
+  private fun plainText(mrkdwn: String) = mrkdwn.replace("*", "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
   private fun escape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 

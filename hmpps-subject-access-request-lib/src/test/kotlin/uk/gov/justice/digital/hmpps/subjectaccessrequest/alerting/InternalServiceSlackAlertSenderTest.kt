@@ -54,7 +54,7 @@ class InternalServiceSlackAlertSenderTest {
   fun `should send block alert with plain text fallback only to configured HAAR channels without duplicates`(output: CapturedOutput) {
     slack.stubFor(post(urlEqualTo("/chat.postMessage")).willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""{"ok":true}""")))
 
-    sender().sendInternalServiceCallFailedAlert("SAR HTML renderer", "render", requestId, "test-service")
+    sender().sendServiceCallFailedAlert("SAR HTML renderer", "render", requestId, "test-service")
 
     slack.verify(
       1,
@@ -66,7 +66,7 @@ class InternalServiceSlackAlertSenderTest {
           matchingJsonPath(
             "$.text",
             equalTo(
-              "Subject Access Request: Internal Service Call Failed\nEnvironment: test\nSource: sar-worker\n" +
+              "Subject Access Request: Internal Service Call Failed\nCall to SAR HTML renderer failed: render\nEnvironment: test\nSource: sar-worker\n" +
                 "Destination: SAR HTML renderer\nOperation: render\nSAR ID: $requestId\nService: test-service\n" +
                 "Please investigate the service logs.",
             ),
@@ -104,7 +104,7 @@ class InternalServiceSlackAlertSenderTest {
         .withRequestBody(
           matchingJsonPath(
             "$.text",
-            equalTo("Subject Access Request: PDF Too Large\nEnvironment: test\nSource: sar-worker\nSAR ID: $requestId\nSize: 60MB <limit 50MB>\nPlease investigate."),
+            equalTo("Subject Access Request: PDF Too Large\nThe generated report exceeded the size threshold.\nEnvironment: test\nSource: sar-worker\nSAR ID: $requestId\nSize: 60MB <limit 50MB>\nPlease investigate."),
           ),
         )
         .withRequestBody(matchingJsonPath("$.blocks[0].text.text", equalTo("Subject Access Request: PDF Too Large")))
@@ -119,7 +119,7 @@ class InternalServiceSlackAlertSenderTest {
     slack.stubFor(post(urlEqualTo("/chat.postMessage")).willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""{"ok":false,"error":"channel_not_found"}""")))
 
     assertDoesNotThrow {
-      sender(listOf("HAAR_ONE", "HAAR_TWO")).sendInternalServiceCallFailedAlert("SAR HTML renderer", "render", requestId, "test-service")
+      sender(listOf("HAAR_ONE", "HAAR_TWO")).sendServiceCallFailedAlert("SAR HTML renderer", "render", requestId, "test-service")
     }
 
     slack.verify(2, postRequestedFor(urlEqualTo("/chat.postMessage")))
@@ -131,7 +131,7 @@ class InternalServiceSlackAlertSenderTest {
     slack.stubFor(post(urlEqualTo("/chat.postMessage")).willReturn(aResponse().withStatus(500)))
 
     assertDoesNotThrow {
-      sender(listOf("HAAR_ONE", "HAAR_TWO")).sendInternalServiceCallFailedAlert("SAR HTML renderer", "render", requestId, "test-service")
+      sender(listOf("HAAR_ONE", "HAAR_TWO")).sendServiceCallFailedAlert("SAR HTML renderer", "render", requestId, "test-service")
     }
 
     slack.verify(2, postRequestedFor(urlEqualTo("/chat.postMessage")))
