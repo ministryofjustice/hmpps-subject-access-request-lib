@@ -101,27 +101,32 @@ class InternalServiceSlackAlertSender(
       addAll(
         listOf(
           mapOf(
-                "type" to "header",
-                "text" to mapOf(
-                  "type" to "plain_text",
-                  "text" to listOfNotNull(title, icon).joinToString(" ").take(MAX_HEADER_LENGTH),
-                  "emoji" to true,
-                ),
+            "type" to "header",
+            "text" to mapOf(
+              "type" to "plain_text",
+              "text" to listOfNotNull(title, icon).joinToString(" ").take(MAX_HEADER_LENGTH),
+              "emoji" to true,
+            ),
           ),
-        )
+        ),
       )
       addAll(sections)
       addAll(
         listOfNotNull(
           footer?.let { mapOf("type" to "divider") },
-          footer?.let { mapOf("type" to "context", "elements" to listOf(
-            this@InternalServiceSlackAlertSender.mrkdwn(
-              this@InternalServiceSlackAlertSender.escape(
-                it
-              )
+          footer?.let {
+            mapOf(
+              "type" to "context",
+              "elements" to listOf(
+                this@InternalServiceSlackAlertSender.mrkdwn(
+                  this@InternalServiceSlackAlertSender.escape(
+                    it,
+                  ),
+                ),
+              ),
             )
-          )) },
-        )
+          },
+        ),
       )
     }
   }

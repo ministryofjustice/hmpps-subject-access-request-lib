@@ -117,10 +117,14 @@ class InternalServiceSlackAlertSenderTest {
 
   @Test
   fun `should split overflow fields into additional section blocks`() {
-    slack.stubFor(post(urlEqualTo("/chat.postMessage"))
-      .willReturn(aResponse()
-        .withHeader("Content-Type", "application/json")
-        .withBody("""{"ok":true}""")))
+    slack.stubFor(
+      post(urlEqualTo("/chat.postMessage"))
+        .willReturn(
+          aResponse()
+            .withHeader("Content-Type", "application/json")
+            .withBody("""{"ok":true}"""),
+        ),
+    )
 
     sender(listOf("HAAR_CHANNEL")).sendAlert(
       title = "Title",
