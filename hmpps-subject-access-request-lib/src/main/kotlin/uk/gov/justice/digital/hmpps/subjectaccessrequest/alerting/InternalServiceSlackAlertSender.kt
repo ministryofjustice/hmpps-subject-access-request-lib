@@ -4,7 +4,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.web.reactive.function.client.WebClient
 import org.springframework.web.reactive.function.client.bodyToMono
 import java.time.Duration
-import java.util.*
+import java.util.UUID
 
 class InternalServiceSlackAlertSender(
   apiUrl: String,
@@ -86,27 +86,44 @@ class InternalServiceSlackAlertSender(
     fields: Map<String, String>,
     footer: String?,
   ): List<Map<String, Any>> {
-    val section = mapOf(
-      "type" to "section",
-      "text" to mrkdwn(description),
-      "fields" to (listOf("Environment" to environment, "Source" to applicationName) + fields.toList())
-        .take(MAX_SECTION_FIELDS)
-        .map { (name, value) -> mrkdwn("*${escape(name)}*\n${escape(value)}") },
-    )
+    val sections = (listOf("Environment" to environment, "Source" to applicationName) + fields.toList())
+      .chunked(MAX_SECTION_FIELDS)
+      .mapIndexed { index, sectionFields ->
+        buildMap {
+          put("type", "section")
+          if (index == 0) put("text", mrkdwn(description))
+          put("fields", sectionFields.map { (name, value) -> mrkdwn("*${escape(name)}*\n${escape(value)}") })
+        }
+      }
+      .take(MAX_FIELD_SECTIONS)
 
-    return listOfNotNull(
-      mapOf(
-        "type" to "header",
-        "text" to mapOf(
-          "type" to "plain_text",
-          "text" to listOfNotNull(title, icon).joinToString(" ").take(MAX_HEADER_LENGTH),
-          "emoji" to true,
-        ),
-      ),
-      section,
-      footer?.let { mapOf("type" to "divider") },
-      footer?.let { mapOf("type" to "context", "elements" to listOf(mrkdwn(escape(it)))) },
-    )
+    return buildList {
+      addAll(
+        listOf(
+          mapOf(
+                "type" to "header",
+                "text" to mapOf(
+                  "type" to "plain_text",
+                  "text" to listOfNotNull(title, icon).joinToString(" ").take(MAX_HEADER_LENGTH),
+                  "emoji" to true,
+                ),
+          ),
+        )
+      )
+      addAll(sections)
+      addAll(
+        listOfNotNull(
+          footer?.let { mapOf("type" to "divider") },
+          footer?.let { mapOf("type" to "context", "elements" to listOf(
+            this@InternalServiceSlackAlertSender.mrkdwn(
+              this@InternalServiceSlackAlertSender.escape(
+                it
+              )
+            )
+          )) },
+        )
+      )
+    }
   }
 
   private fun mrkdwn(text: String) = mapOf("type" to "mrkdwn", "text" to text.take(MAX_TEXT_LENGTH))
@@ -121,6 +138,9 @@ class InternalServiceSlackAlertSender(
     private const val MAX_HEADER_LENGTH = 150
     private const val MAX_TEXT_LENGTH = 2000
     private const val MAX_SECTION_FIELDS = 10
+
+    // Slack allows 50 blocks per message; reserve one for the header and two for the footer.
+    private const val MAX_FIELD_SECTIONS = 47
     private val log = LoggerFactory.getLogger(InternalServiceSlackAlertSender::class.java)
   }
 }

@@ -2,6 +2,7 @@ package uk.gov.justice.digital.hmpps.subjectaccessrequest.alerting
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.absent
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
 import com.github.tomakehurst.wiremock.client.WireMock.post
@@ -111,6 +112,33 @@ class InternalServiceSlackAlertSenderTest {
         .withRequestBody(matchingJsonPath("$.blocks[1].text.text", equalTo("The generated report exceeded the size threshold.")))
         .withRequestBody(matchingJsonPath("$.blocks[1].fields[3].text", equalTo("*Size*\n60MB &lt;limit 50MB&gt;")))
         .withRequestBody(matchingJsonPath("$.blocks[3].elements[0].text", equalTo("Please investigate."))),
+    )
+  }
+
+  @Test
+  fun `should split overflow fields into additional section blocks`() {
+    slack.stubFor(post(urlEqualTo("/chat.postMessage"))
+      .willReturn(aResponse()
+        .withHeader("Content-Type", "application/json")
+        .withBody("""{"ok":true}""")))
+
+    sender(listOf("HAAR_CHANNEL")).sendAlert(
+      title = "Title",
+      description = "Description",
+      fields = (1..9).associate { "Field $it" to "Value $it" },
+      footer = "Footer",
+    )
+
+    slack.verify(
+      1,
+      postRequestedFor(urlEqualTo("/chat.postMessage"))
+        .withRequestBody(matchingJsonPath("$.blocks[1].fields.length()", equalTo("10")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].text.text", equalTo("Description")))
+        .withRequestBody(matchingJsonPath("$.blocks[2].type", equalTo("section")))
+        .withRequestBody(matchingJsonPath("$.blocks[2].fields.length()", equalTo("1")))
+        .withRequestBody(matchingJsonPath("$.blocks[2].fields[0].text", equalTo("*Field 9*\nValue 9")))
+        .withRequestBody(matchingJsonPath("$.blocks[2].text", absent()))
+        .withRequestBody(matchingJsonPath("$.blocks[3].type", equalTo("divider"))),
     )
   }
 
