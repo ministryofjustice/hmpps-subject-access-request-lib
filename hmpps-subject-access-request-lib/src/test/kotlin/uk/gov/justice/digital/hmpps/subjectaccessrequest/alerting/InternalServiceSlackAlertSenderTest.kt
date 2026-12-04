@@ -2,6 +2,7 @@ package uk.gov.justice.digital.hmpps.subjectaccessrequest.alerting
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.absent
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
 import com.github.tomakehurst.wiremock.client.WireMock.post
@@ -51,7 +52,7 @@ class InternalServiceSlackAlertSenderTest {
   )
 
   @Test
-  fun `should send plain text alert only to configured HAAR channels without duplicates`(output: CapturedOutput) {
+  fun `should send block alert with plain text fallback only to configured HAAR channels without duplicates`(output: CapturedOutput) {
     slack.stubFor(post(urlEqualTo("/chat.postMessage")).willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""{"ok":true}""")))
 
     sender().sendServiceCallFailedAlert("SAR HTML renderer", "render", requestId, "test-service")
@@ -66,14 +67,83 @@ class InternalServiceSlackAlertSenderTest {
           matchingJsonPath(
             "$.text",
             equalTo(
-              "Subject Access Request: Internal Service Call Failed\nEnvironment: test\nSource: sar-worker\n" +
+              "Subject Access Request: Internal Service Call Failed\nCall to SAR HTML renderer failed: render\nEnvironment: test\nSource: sar-worker\n" +
                 "Destination: SAR HTML renderer\nOperation: render\nSAR ID: $requestId\nService: test-service\n" +
                 "Please investigate the service logs.",
             ),
           ),
-        ),
+        )
+        .withRequestBody(matchingJsonPath("$.blocks[0].type", equalTo("header")))
+        .withRequestBody(matchingJsonPath("$.blocks[0].text.text", equalTo("Subject Access Request: Internal Service Call Failed :warning:")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].type", equalTo("section")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].text.text", equalTo("*Call to SAR HTML renderer failed:* render")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].fields.length()", equalTo("6")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].fields[0].text", equalTo("*Environment*\ntest")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].fields[1].text", equalTo("*Source*\nsar-worker")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].fields[2].text", equalTo("*Destination*\nSAR HTML renderer")))
+        .withRequestBody(matchingJsonPath("$.blocks[3].type", equalTo("context")))
+        .withRequestBody(matchingJsonPath("$.blocks[3].elements[0].text", equalTo("Please investigate the service logs."))),
     )
     assertThat(output.all).doesNotContain("Failed to send internal service call Slack alert")
+  }
+
+  @Test
+  fun `should send generic alert with title description fields and footer`() {
+    slack.stubFor(post(urlEqualTo("/chat.postMessage")).willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""{"ok":true}""")))
+
+    sender(listOf("HAAR_CHANNEL")).sendAlert(
+      title = "Subject Access Request: PDF Too Large",
+      description = "The generated report exceeded the size threshold.",
+      fields = mapOf("SAR ID" to requestId.toString(), "Size" to "60MB <limit 50MB>"),
+      footer = "Please investigate.",
+    )
+
+    slack.verify(
+      1,
+      postRequestedFor(urlEqualTo("/chat.postMessage"))
+        .withRequestBody(matchingJsonPath("$.channel", equalTo("HAAR_CHANNEL")))
+        .withRequestBody(
+          matchingJsonPath(
+            "$.text",
+            equalTo("Subject Access Request: PDF Too Large\nThe generated report exceeded the size threshold.\nEnvironment: test\nSource: sar-worker\nSAR ID: $requestId\nSize: 60MB <limit 50MB>\nPlease investigate."),
+          ),
+        )
+        .withRequestBody(matchingJsonPath("$.blocks[0].text.text", equalTo("Subject Access Request: PDF Too Large")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].text.text", equalTo("The generated report exceeded the size threshold.")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].fields[3].text", equalTo("*Size*\n60MB &lt;limit 50MB&gt;")))
+        .withRequestBody(matchingJsonPath("$.blocks[3].elements[0].text", equalTo("Please investigate."))),
+    )
+  }
+
+  @Test
+  fun `should split overflow fields into additional section blocks`() {
+    slack.stubFor(
+      post(urlEqualTo("/chat.postMessage"))
+        .willReturn(
+          aResponse()
+            .withHeader("Content-Type", "application/json")
+            .withBody("""{"ok":true}"""),
+        ),
+    )
+
+    sender(listOf("HAAR_CHANNEL")).sendAlert(
+      title = "Title",
+      description = "Description",
+      fields = (1..9).associate { "Field $it" to "Value $it" },
+      footer = "Footer",
+    )
+
+    slack.verify(
+      1,
+      postRequestedFor(urlEqualTo("/chat.postMessage"))
+        .withRequestBody(matchingJsonPath("$.blocks[1].fields.length()", equalTo("10")))
+        .withRequestBody(matchingJsonPath("$.blocks[1].text.text", equalTo("Description")))
+        .withRequestBody(matchingJsonPath("$.blocks[2].type", equalTo("section")))
+        .withRequestBody(matchingJsonPath("$.blocks[2].fields.length()", equalTo("1")))
+        .withRequestBody(matchingJsonPath("$.blocks[2].fields[0].text", equalTo("*Field 9*\nValue 9")))
+        .withRequestBody(matchingJsonPath("$.blocks[2].text", absent()))
+        .withRequestBody(matchingJsonPath("$.blocks[3].type", equalTo("divider"))),
+    )
   }
 
   @Test
