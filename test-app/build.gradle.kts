@@ -1,7 +1,7 @@
 
 plugins {
-  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.5"
-  kotlin("plugin.spring") version "2.4.21"
+  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.6"
+  kotlin("plugin.spring") version "2.5.0"
   kotlin("jvm") version "2.4.21"
 }
 
@@ -18,7 +18,7 @@ dependencies {
 
   runtimeOnly("org.flywaydb:flyway-core")
   runtimeOnly("org.postgresql:postgresql:42.7.15")
-  runtimeOnly("com.h2database:h2:2.5.252")
+  runtimeOnly("com.h2database:h2:2.6.260")
   runtimeOnly("org.flywaydb:flyway-database-postgresql")
 
   testImplementation("uk.gov.justice.service.hmpps:hmpps-kotlin-spring-boot-starter-test:3.1.0")

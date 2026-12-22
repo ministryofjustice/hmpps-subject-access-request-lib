@@ -1,6 +1,6 @@
 plugins {
-  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.5"
-  kotlin("plugin.spring") version "2.4.21"
+  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.6"
+  kotlin("plugin.spring") version "2.5.0"
   kotlin("jvm") version "2.4.21"
   id("maven-publish")
   id("signing")
@@ -15,7 +15,7 @@ configurations {
 
 dependencies {
   api("uk.gov.justice.service.hmpps:hmpps-kotlin-spring-boot-starter:3.1.0")
-  api("com.github.jknack:handlebars:4.5.8")
+  api("com.github.jknack:handlebars:4.6.1")
   api("com.github.spullara.mustache.java:compiler:0.9.14")
   implementation("org.springframework.boot:spring-boot-starter-webclient")
 
