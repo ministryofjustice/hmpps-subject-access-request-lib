@@ -1,5 +1,5 @@
 plugins {
-  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.4"
+  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.5"
   kotlin("plugin.spring") version "2.4.21"
   kotlin("jvm") version "2.4.21"
   id("maven-publish")
@@ -20,7 +20,7 @@ dependencies {
   implementation("org.springframework.boot:spring-boot-starter-webclient")
 
   testImplementation("uk.gov.justice.service.hmpps:hmpps-kotlin-spring-boot-starter-test:3.1.0")
-  testImplementation("org.wiremock:wiremock-standalone:3.13.2")
+  testImplementation("org.wiremock:wiremock-standalone:3.13.3")
 }
 
 publishing {

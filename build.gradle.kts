@@ -9,7 +9,7 @@ kotlin {
 
 allprojects {
   group = "uk.gov.justice.service.hmpps"
-  version = "2.12.2"
+  version = "2.12.3"
 
   repositories {
     mavenLocal()
