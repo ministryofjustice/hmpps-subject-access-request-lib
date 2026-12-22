@@ -1,7 +1,7 @@
 
 plugins {
-  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.5"
-  kotlin("plugin.spring") version "2.4.21"
+  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.6"
+  kotlin("plugin.spring") version "2.5.0"
   kotlin("jvm") version "2.4.21"
   id("maven-publish")
   id("signing")
@@ -24,7 +24,7 @@ dependencies {
   implementation("jakarta.persistence:jakarta.persistence-api")
   implementation("org.jsoup:jsoup:1.24.1")
   implementation("com.helger:ph-css:8.4.1")
-  implementation("com.itextpdf:itext7-core:9.8.1")
+  implementation("com.itextpdf:itext7-core:9.8.2")
   implementation("com.itextpdf:html2pdf:6.3.4")
   implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
   implementation("com.openhtmltopdf:openhtmltopdf-pdfbox:1.0.10")
